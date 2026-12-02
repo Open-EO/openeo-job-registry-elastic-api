@@ -185,6 +185,7 @@ export class JobRegistryService {
             job_id: input.job_id,
             reason: 'backend_mismatch',
           });
+          // This is only expected once in a lifetime! Not expected to happen under normal circumstances.
           throw new ConflictException('Job ID is already reserved');
         }
         if (found.source.deleted) {
