@@ -182,6 +182,23 @@ describe('JwtStrategy', () => {
     );
   });
 
+  it('reports token activity for health checks without hiding outages', async () => {
+    const other = await generateKeyPair('RS256');
+    expect(await strategy.isTokenActive(await sign())).toBe(true);
+    expect(await strategy.isTokenActive(await sign({}, other.privateKey))).toBe(
+      false,
+    );
+    expect(await strategy.isTokenActive(await sign({ scp: 'user.read' }))).toBe(
+      false,
+    );
+    const unavailable = new JwtStrategy(jwtOptions, async () => {
+      throw new Error('network error');
+    });
+    await expect(
+      unavailable.isTokenActive(await sign()),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
   it('refreshes signing keys after rotation', async () => {
     const first = await generateKeyPair('RS256');
     const second = await generateKeyPair('RS256');

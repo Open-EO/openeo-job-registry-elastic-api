@@ -126,4 +126,23 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'bearer') {
     }
     return payload;
   }
+
+  /**
+   * Reports whether a token would be accepted, for the health check. Rejected
+   * tokens yield `false`; signing-key outages still throw.
+   */
+  async isTokenActive(token: string): Promise<boolean> {
+    try {
+      await this.validate(token);
+      return true;
+    } catch (error) {
+      if (
+        error instanceof UnauthorizedException ||
+        error instanceof ForbiddenException
+      ) {
+        return false;
+      }
+      throw error;
+    }
+  }
 }

@@ -21,10 +21,7 @@ const BearerStrategyFactory = {
   ) => {
     if (configService.get('auth.type') === AuthType.JWT) {
       const strategy = await buildJwtStrategy(configService);
-      authService.setTokenValidator(async (token) => {
-        await strategy.validate(token);
-        return true;
-      });
+      authService.setTokenValidator((token) => strategy.isTokenActive(token));
       return strategy;
     }
     const client = await buildIntrospectionClient(configService); // secret sauce! build the dynamic client before injecting it into the strategy for use in the constructor super call.
