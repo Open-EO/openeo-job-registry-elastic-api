@@ -5,7 +5,7 @@ import { BearerGuard } from '../bearer/bearer.guard';
 import { ConfigService } from '../../config/config/config.service';
 import { ConfigModule } from '../../config/config.module';
 import { BaseClient } from 'openid-client';
-import { buildBearerClient } from '../bearer/bearer.strategy';
+import { buildIntrospectionClient } from '../introspection/introspection.strategy';
 import { Issuer } from 'openid-client';
 
 describe('AuthService', () => {
@@ -31,16 +31,16 @@ describe('AuthService', () => {
     expect(service).toBeDefined();
   });
 
-  it('uses the selected token validator for Entra health checks', async () => {
+  it('uses the selected token validator for JWT health checks', async () => {
     const validator = jest.fn().mockResolvedValue(true);
     service.setTokenValidator(validator);
     expect(await service.isTokenActive('token')).toBe(true);
     expect(validator).toHaveBeenCalledWith('token');
-    jest.spyOn(configService, 'get').mockReturnValue(AuthType.ENTRA);
+    jest.spyOn(configService, 'get').mockReturnValue(AuthType.JWT);
     expect(service.getAuthGuard(undefined)).toBeInstanceOf(BearerGuard);
   });
 
-  it('preserves introspection health checks in bearer mode', async () => {
+  it('preserves introspection health checks in introspection mode', async () => {
     const issuer = new Issuer({ issuer: 'https://example.com' });
     const client = new issuer.Client({ client_id: 'test-client' });
     jest
@@ -51,8 +51,10 @@ describe('AuthService', () => {
   });
 
   it('should return the correct authentication guard based on the config', async () => {
-    // Bearer type
-    jest.spyOn(configService, 'get').mockReturnValueOnce(AuthType.BEARER);
+    // Introspection type
+    jest
+      .spyOn(configService, 'get')
+      .mockReturnValueOnce(AuthType.INTROSPECTION);
     expect(service.getAuthGuard(undefined)).toBeInstanceOf(BearerGuard);
 
     // All other cases

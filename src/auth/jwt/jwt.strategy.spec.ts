@@ -16,11 +16,11 @@ import {
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import {
-  EntraOptions,
-  EntraStrategy,
-  buildEntraStrategy,
+  JwtOptions,
+  JwtStrategy,
+  buildJwtStrategy,
   configList,
-} from './entra.strategy';
+} from './jwt.strategy';
 import { Issuer } from 'openid-client';
 import { ConfigService } from '../../config/config/config.service';
 import { Test } from '@nestjs/testing';
@@ -30,26 +30,24 @@ import { JOB } from '../../jobs/mocks/job.mock';
 import { DatabaseService } from '../../jobs/services/database/database.service';
 import { JobStore } from '../../jobs/stores/job-store';
 
-export const entraOptions: EntraOptions = {
-  issuer:
-    'https://login.microsoftonline.com/8f0cef0d-4bae-4451-bc81-9b45fc92d79d/v2.0',
-  audience: '4228c6e7-d99d-4ef2-8739-cb0ad724da43',
+export const jwtOptions: JwtOptions = {
+  issuer: 'https://idp.example.com/realms/openeo',
+  audience: 'job-registry',
   roles: ['JobRegistry.Access'],
-  clientIds: ['e0d2c71d-ec17-46b0-aacb-6b169f2aaa17'],
+  clientIds: ['openeo-driver'],
 };
 
-describe('EntraStrategy', () => {
+describe('JwtStrategy', () => {
   let privateKey: KeyLike;
-  let strategy: EntraStrategy;
+  let strategy: JwtStrategy;
   let localKeys: JWTVerifyGetKey;
 
   const sign = (claims: JWTPayload = {}, key = privateKey, kid = 'first') =>
     new SignJWT({
-      iss: entraOptions.issuer,
-      aud: entraOptions.audience,
+      iss: jwtOptions.issuer,
+      aud: jwtOptions.audience,
       sub: 'service-principal',
-      azp: entraOptions.clientIds[0],
-      ver: '2.0',
+      azp: jwtOptions.clientIds[0],
       roles: ['JobRegistry.Access'],
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 60,
@@ -69,23 +67,31 @@ describe('EntraStrategy', () => {
   });
 
   beforeEach(() => {
-    strategy = new EntraStrategy(entraOptions, localKeys);
+    strategy = new JwtStrategy(jwtOptions, localKeys);
   });
 
   afterEach(() => jest.restoreAllMocks());
 
   it('accepts a signed application access token', async () => {
     expect(await strategy.validate(await sign())).toMatchObject({
-      azp: entraOptions.clientIds[0],
+      azp: jwtOptions.clientIds[0],
       roles: ['JobRegistry.Access'],
     });
+  });
+
+  it('accepts RFC 9068 tokens that identify the caller with client_id', async () => {
+    expect(
+      await strategy.validate(
+        await sign({ azp: undefined, client_id: jwtOptions.clientIds[0] }),
+      ),
+    ).toMatchObject({ client_id: jwtOptions.clientIds[0] });
   });
 
   it.each([
     { exp: Math.floor(Date.now() / 1000) - 60 },
     { exp: undefined },
     { aud: 'other-api' },
-    { iss: 'https://login.microsoftonline.com/other-tenant/v2.0' },
+    { iss: 'https://idp.example.com/realms/other' },
     { nbf: Math.floor(Date.now() / 1000) + 3600 },
   ])(
     'rejects invalid temporal, issuer and audience claims (%j)',
@@ -101,7 +107,8 @@ describe('EntraStrategy', () => {
     { roles: ['Other.Role'] },
     { roles: 'JobRegistry.Access' },
     { azp: 'other-caller' },
-    { ver: '1.0' },
+    { azp: undefined },
+    { client_id: 'other-caller' },
     { scp: 'delegated.permission' },
   ])(
     'rejects missing roles, unapproved callers and delegated tokens (%j)',
@@ -143,7 +150,7 @@ describe('EntraStrategy', () => {
   });
 
   it('surfaces signing-key infrastructure failures', async () => {
-    const unavailable = new EntraStrategy(entraOptions, async () => {
+    const unavailable = new JwtStrategy(jwtOptions, async () => {
       throw new Error('network error with sensitive details');
     });
     await expect(unavailable.validate(await sign())).rejects.toBeInstanceOf(
@@ -166,8 +173,8 @@ describe('EntraStrategy', () => {
     );
     try {
       const address = server.address() as AddressInfo;
-      const remote = new EntraStrategy(
-        entraOptions,
+      const remote = new JwtStrategy(
+        jwtOptions,
         createRemoteJWKSet(new URL(`http://127.0.0.1:${address.port}/keys`), {
           cooldownDuration: 0,
         }),
@@ -189,24 +196,24 @@ describe('EntraStrategy', () => {
 
   it('uses trusted discovery without needing a client secret', async () => {
     const values = {
-      'auth.entra.issuer': entraOptions.issuer,
-      'auth.entra.audience': entraOptions.audience,
-      'auth.entra.roles': ' JobRegistry.Access, ',
-      'auth.entra.clientIds': entraOptions.clientIds.join(','),
+      'auth.jwt.issuer': jwtOptions.issuer,
+      'auth.jwt.audience': jwtOptions.audience,
+      'auth.jwt.roles': ' JobRegistry.Access, ',
+      'auth.jwt.clientIds': jwtOptions.clientIds.join(','),
     };
     const config = new ConfigService();
     jest.spyOn(config, 'get').mockImplementation((name) => values[name]);
     const discover = jest.spyOn(Issuer, 'discover').mockResolvedValue(
       new Issuer({
-        issuer: entraOptions.issuer,
-        jwks_uri: 'https://login.microsoftonline.com/keys',
+        issuer: jwtOptions.issuer,
+        jwks_uri: 'https://idp.example.com/realms/openeo/certs',
       }),
     );
-    expect(await buildEntraStrategy(config)).toBeInstanceOf(EntraStrategy);
-    expect(discover).toHaveBeenCalledWith(entraOptions.issuer);
+    expect(await buildJwtStrategy(config)).toBeInstanceOf(JwtStrategy);
+    expect(discover).toHaveBeenCalledWith(jwtOptions.issuer);
     expect(configList(' one, two, ')).toEqual(['one', 'two']);
     discover.mockResolvedValue(new Issuer({ issuer: 'https://other-issuer' }));
-    await expect(buildEntraStrategy(config)).rejects.toThrow('Entra discovery');
+    await expect(buildJwtStrategy(config)).rejects.toThrow('Issuer discovery');
   });
 
   it('enforces JWT authentication on HTTP job routes and leaves probes unauthenticated', async () => {

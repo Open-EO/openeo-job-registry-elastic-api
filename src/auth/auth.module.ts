@@ -2,12 +2,15 @@ import { Logger, Module } from '@nestjs/common';
 import { ConfigModule } from '../config/config.module';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ConfigService } from '../config/config/config.service';
-import { BearerStrategy, buildBearerClient } from './bearer/bearer.strategy';
+import {
+  IntrospectionStrategy,
+  buildIntrospectionClient,
+} from './introspection/introspection.strategy';
 import { AuthService } from './services/auth.service';
 import { CachingModule } from '../caching/caching.module';
 import { CachingService } from '../caching/services/cache.service';
 import { AuthType } from './models/authtypes.enum';
-import { buildEntraStrategy } from './entra/entra.strategy';
+import { buildJwtStrategy } from './jwt/jwt.strategy';
 
 const BearerStrategyFactory = {
   provide: 'BearerStrategy',
@@ -16,20 +19,20 @@ const BearerStrategyFactory = {
     authService: AuthService,
     cachingService: CachingService,
   ) => {
-    if (configService.get('auth.type') === AuthType.ENTRA) {
-      const strategy = await buildEntraStrategy(configService);
+    if (configService.get('auth.type') === AuthType.JWT) {
+      const strategy = await buildJwtStrategy(configService);
       authService.setTokenValidator(async (token) => {
         await strategy.validate(token);
         return true;
       });
       return strategy;
     }
-    const client = await buildBearerClient(configService); // secret sauce! build the dynamic client before injecting it into the strategy for use in the constructor super call.
+    const client = await buildIntrospectionClient(configService); // secret sauce! build the dynamic client before injecting it into the strategy for use in the constructor super call.
     const roles = String(configService.get('auth.roles') ?? '')
       .split(',')
       .map((role) => role.trim())
       .filter((role) => role.length > 0);
-    const strategy = new BearerStrategy(client, cachingService, roles);
+    const strategy = new IntrospectionStrategy(client, cachingService, roles);
     authService.setAuthClient(client);
     return strategy;
   },

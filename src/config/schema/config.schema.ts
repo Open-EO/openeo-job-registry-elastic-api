@@ -49,7 +49,7 @@ export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
     type: {
       doc: 'Authentication type to use within the API',
       format: Object.values(AuthType),
-      default: AuthType.BEARER,
+      default: AuthType.INTROSPECTION,
       env: 'AUTH_TYPE',
       arg: 'auth_type',
     },
@@ -84,30 +84,30 @@ export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
         sensitive: true,
       },
     },
-    entra: {
+    jwt: {
       issuer: {
-        doc: 'Tenant-specific Entra v2 access-token issuer',
+        doc: 'HTTPS access-token issuer; its discovery metadata must publish a jwks_uri',
         format: 'String',
         default: '',
-        env: 'ENTRA_ISSUER',
+        env: 'JWT_ISSUER',
       },
       audience: {
-        doc: 'Exact access-token audience (normally the API application UUID for v2 tokens)',
+        doc: 'Exact access-token audience (aud claim)',
         format: 'String',
         default: '',
-        env: 'ENTRA_AUDIENCE',
+        env: 'JWT_AUDIENCE',
       },
       roles: {
-        doc: 'Comma separated application roles; at least one must be present',
+        doc: 'Comma separated roles; at least one must be present in the roles claim',
         format: 'String',
         default: 'JobRegistry.Access',
-        env: 'ENTRA_ROLES',
+        env: 'JWT_ROLES',
       },
       clientIds: {
-        doc: 'Comma separated allowed caller application IDs (azp claim)',
+        doc: 'Comma separated allowed caller client IDs (client_id or azp claim)',
         format: 'String',
         default: '',
-        env: 'ENTRA_CLIENT_IDS',
+        env: 'JWT_CLIENT_IDS',
       },
     },
   },

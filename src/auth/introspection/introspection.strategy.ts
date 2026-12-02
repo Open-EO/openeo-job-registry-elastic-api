@@ -13,7 +13,9 @@ export enum VERIFICATION_ERRORS {
 }
 
 /* istanbul ignore next */
-export const buildBearerClient = async (configService: ConfigService) => {
+export const buildIntrospectionClient = async (
+  configService: ConfigService,
+) => {
   const issuer = await Issuer.discover(
     `${configService.get('auth.oidc.issuer')}/.well-known/openid-configuration`,
   );
@@ -29,8 +31,15 @@ export const buildBearerClient = async (configService: ConfigService) => {
   return client;
 };
 
+/**
+ * Validates bearer tokens by calling the issuer's token introspection endpoint
+ * (RFC 7662) with this API's own client credentials.
+ */
 @Injectable()
-export class BearerStrategy extends PassportStrategy(Strategy, 'bearer') {
+export class IntrospectionStrategy extends PassportStrategy(
+  Strategy,
+  'bearer',
+) {
   client: Client;
   logger: Logger;
   cachingService: CachingService;
@@ -46,7 +55,7 @@ export class BearerStrategy extends PassportStrategy(Strategy, 'bearer') {
     this.client = client;
     this.cachingService = cachingService;
     this.requiredRoles = requiredRoles;
-    this.logger = new Logger('BearerStrategy');
+    this.logger = new Logger(IntrospectionStrategy.name);
   }
 
   /**
@@ -73,7 +82,7 @@ export class BearerStrategy extends PassportStrategy(Strategy, 'bearer') {
   }
 
   private getCacheKey(token: string): string {
-    return `bearer:${token}`;
+    return `introspection:${token}`;
   }
 
   public async verify(

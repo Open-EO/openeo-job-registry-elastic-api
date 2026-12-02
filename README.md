@@ -64,6 +64,42 @@ route and job ID at info level.
 Existing random/hashed-ID records
 require explicit migration before v2 direct access; legacy routes are unchanged.
 
+### Authentication
+
+Every route except the health probes requires an `Authorization: Bearer <token>`
+header. `AUTH_TYPE` selects how the token is checked. `AUTH_TYPE=bearer` is a
+deprecated alias for `introspection`.
+
+| | `introspection` (default) | `jwt` |
+| --- | --- | --- |
+| How a token is checked | Calls the IdP's token introspection endpoint (RFC 7662) | Verifies the JWT signature and claims locally with the IdP's published keys (JWKS) |
+| Token format | Any token the IdP can introspect, opaque or JWT | Signed JWT (RS256) |
+| API credentials at the IdP | Needs its own client ID and secret to call introspection | None; only the public discovery document and JWKS are fetched |
+| Revocation | Seen on the next introspection, after at most `CACHE_TTL` ms of caching | Not seen; a token stays valid until its `exp` |
+| Load on the IdP | One introspection call per uncached token | Only periodic JWKS refreshes |
+| Role check | Optional; at least one of `AUTH_ROLES` in `realm_access.roles` (Keycloak layout) | Required; at least one of `JWT_ROLES` in the `roles` claim (RFC 9068) |
+| Caller check | None | `client_id` (or `azp` when absent) must be in `JWT_CLIENT_IDS`; tokens with delegated user scopes (`scp`) are rejected |
+| Configuration | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `AUTH_ROLES` | `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ROLES`, `JWT_CLIENT_IDS` |
+
+Use `introspection` when the IdP offers introspection and gives this API a
+confidential client, for example Keycloak, and when a revoked token or disabled
+user must lose access within the cache TTL. It also works for opaque tokens.
+
+Use `jwt` when the IdP issues signed JWT access tokens but offers no
+introspection endpoint, for example Microsoft Entra ID, or when the API should
+not hold a client secret or depend on the IdP for every new token. Keep access
+token lifetimes short, since revocation only takes effect at expiry. Because
+`jwt` mode only accepts application tokens from allowed clients that carry a
+listed role, it suits service-to-service callers such as the openEO drivers.
+
+In `jwt` mode, `JWT_ISSUER` must be an HTTPS URL that exactly matches the `iss`
+claim and the `issuer` in its discovery document, which must provide an HTTPS
+`jwks_uri`; startup fails otherwise. `JWT_AUDIENCE` must exactly match the
+`aud` claim. For Entra, use the tenant-specific v2 issuer
+`https://login.microsoftonline.com/<tenant-id>/v2.0`, the API application ID as
+audience, its app roles in `JWT_ROLES`, and the caller application IDs in
+`JWT_CLIENT_IDS`.
+
 ### Container images
 
 The images share the same API runtime and support both backends; `JOB_STORE_TYPE`

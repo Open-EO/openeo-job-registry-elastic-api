@@ -17,7 +17,7 @@ import {
 import { Issuer } from 'openid-client';
 import { ConfigService } from '../../config/config/config.service';
 
-export interface EntraOptions {
+export interface JwtOptions {
   issuer: string;
   audience: string;
   roles: string[];
@@ -30,8 +30,14 @@ export const configList = (value: string): string[] =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-export async function buildEntraStrategy(config: ConfigService) {
-  const issuer: string = config.get('auth.entra.issuer');
+/**
+ * Builds a strategy that verifies JWT access tokens locally against the
+ * issuer's published JWKS, without calling an introspection endpoint. Works
+ * with any OAuth 2.0 / OpenID Connect provider that publishes discovery
+ * metadata with a `jwks_uri`.
+ */
+export async function buildJwtStrategy(config: ConfigService) {
+  const issuer: string = config.get('auth.jwt.issuer');
   const discovered = await Issuer.discover(issuer);
   if (
     discovered.issuer !== issuer ||
@@ -39,15 +45,15 @@ export async function buildEntraStrategy(config: ConfigService) {
     new URL(discovered.metadata.jwks_uri).protocol !== 'https:'
   ) {
     throw new Error(
-      'Entra discovery must match the configured issuer and provide HTTPS signing keys',
+      'Issuer discovery must match the configured issuer and provide HTTPS signing keys',
     );
   }
-  return new EntraStrategy(
+  return new JwtStrategy(
     {
       issuer,
-      audience: config.get('auth.entra.audience'),
-      roles: configList(config.get('auth.entra.roles')),
-      clientIds: configList(config.get('auth.entra.clientIds')),
+      audience: config.get('auth.jwt.audience'),
+      roles: configList(config.get('auth.jwt.roles')),
+      clientIds: configList(config.get('auth.jwt.clientIds')),
     },
     createRemoteJWKSet(new URL(discovered.metadata.jwks_uri), {
       timeoutDuration: 5000,
@@ -57,11 +63,11 @@ export async function buildEntraStrategy(config: ConfigService) {
 }
 
 @Injectable()
-export class EntraStrategy extends PassportStrategy(Strategy, 'bearer') {
-  private readonly logger = new Logger(EntraStrategy.name);
+export class JwtStrategy extends PassportStrategy(Strategy, 'bearer') {
+  private readonly logger = new Logger(JwtStrategy.name);
 
   constructor(
-    private readonly options: EntraOptions,
+    private readonly options: JwtOptions,
     private readonly key: JWTVerifyGetKey,
   ) {
     super();
@@ -89,15 +95,18 @@ export class EntraStrategy extends PassportStrategy(Strategy, 'bearer') {
         this.logger.warn(`Access token rejected (${error.code})`);
         throw new UnauthorizedException();
       }
-      this.logger.error('Entra signing-key validation unavailable');
+      this.logger.error('Signing-key validation unavailable');
       throw new ServiceUnavailableException('Token validation unavailable');
     }
+    // RFC 9068 names the calling client `client_id`; Entra and Keycloak use
+    // `azp`. Roles follow RFC 9068 (`roles`). Tokens carrying delegated user
+    // scopes (`scp`) are rejected so only application tokens are accepted.
     const roles = payload.roles;
+    const clientId = payload.client_id ?? payload.azp;
     if (
-      payload.ver !== '2.0' ||
       payload.scp !== undefined ||
-      typeof payload.azp !== 'string' ||
-      !this.options.clientIds.includes(payload.azp) ||
+      typeof clientId !== 'string' ||
+      !this.options.clientIds.includes(clientId) ||
       !Array.isArray(roles) ||
       !this.options.roles.some((role) => roles.includes(role))
     ) {

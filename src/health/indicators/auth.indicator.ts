@@ -1,6 +1,5 @@
 import { HealthIndicator, HealthIndicatorResult } from '@nestjs/terminus';
 import { Headers, Injectable } from '@nestjs/common';
-import { BearerStrategy } from '../../auth/bearer/bearer.strategy';
 import { AuthService } from '../../auth/services/auth.service';
 
 enum TokenStatus {

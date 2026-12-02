@@ -15,8 +15,8 @@ export class AuthService {
   public getAuthGuard(reflector: Reflector) {
     const type = this.configService.get('auth.type');
     switch (type) {
-      case AuthType.BEARER:
-      case AuthType.ENTRA:
+      case AuthType.INTROSPECTION:
+      case AuthType.JWT:
         return new BearerGuard(reflector);
       default:
         throw new Error(`Auth guard of type ${type} is not supported!`);

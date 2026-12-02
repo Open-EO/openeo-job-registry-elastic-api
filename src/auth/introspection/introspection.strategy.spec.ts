@@ -1,8 +1,11 @@
 import { ForbiddenException } from '@nestjs/common';
-import { BearerStrategy, VERIFICATION_ERRORS } from './bearer.strategy';
+import {
+  IntrospectionStrategy,
+  VERIFICATION_ERRORS,
+} from './introspection.strategy';
 import { CachingService } from '../../caching/services/cache.service';
 
-describe('BearerStrategy', () => {
+describe('IntrospectionStrategy', () => {
   const mockClient: any = {
     introspect: (token: string) => Promise<any>,
   };
@@ -22,7 +25,7 @@ describe('BearerStrategy', () => {
   it('should return an error when there is no client defined', async () => {
     mockCachingService.checkCache.mockResolvedValueOnce(undefined);
     mockCachingService.store.mockResolvedValueOnce(undefined);
-    const strategy = new BearerStrategy(null, mockCachingService as any);
+    const strategy = new IntrospectionStrategy(null, mockCachingService as any);
     const verified = jest.fn();
     const verifyMock = jest
       .spyOn(mockClient, 'introspect')
@@ -44,7 +47,10 @@ describe('BearerStrategy', () => {
   it('should verify the token', async () => {
     mockCachingService.checkCache.mockResolvedValueOnce(undefined);
     mockCachingService.store.mockResolvedValueOnce(undefined);
-    const strategy = new BearerStrategy(mockClient, mockCachingService as any);
+    const strategy = new IntrospectionStrategy(
+      mockClient,
+      mockCachingService as any,
+    );
     const verified = jest.fn();
     const verifyMock = jest
       .spyOn(mockClient, 'introspect')
@@ -62,7 +68,10 @@ describe('BearerStrategy', () => {
 
   it('should not verify token if not active', async () => {
     mockCachingService.checkCache.mockResolvedValueOnce(undefined);
-    const strategy = new BearerStrategy(mockClient, mockCachingService as any);
+    const strategy = new IntrospectionStrategy(
+      mockClient,
+      mockCachingService as any,
+    );
     const verified = jest.fn();
     const verifyMock = jest.spyOn(mockClient, 'introspect').mockResolvedValue({
       active: false,
@@ -82,7 +91,10 @@ describe('BearerStrategy', () => {
 
   it('should not validate the token if an error occurred during the token validation', async () => {
     mockCachingService.checkCache.mockResolvedValueOnce(undefined);
-    const strategy = new BearerStrategy(mockClient, mockCachingService as any);
+    const strategy = new IntrospectionStrategy(
+      mockClient,
+      mockCachingService as any,
+    );
     const verified = jest.fn();
     const verifyMock = jest
       .spyOn(mockClient, 'introspect')
@@ -105,7 +117,10 @@ describe('BearerStrategy', () => {
   it('should return cached result and skip introspection on cache hit', async () => {
     const cachedResult = { error: null, user: {}, info: null };
     mockCachingService.checkCache.mockResolvedValueOnce(cachedResult);
-    const strategy = new BearerStrategy(mockClient, mockCachingService as any);
+    const strategy = new IntrospectionStrategy(
+      mockClient,
+      mockCachingService as any,
+    );
     const verified = jest.fn();
     const verifyMock = jest.spyOn(mockClient, 'introspect');
 
@@ -135,7 +150,7 @@ describe('BearerStrategy', () => {
     const verifyWithRoles = async (token: string) => {
       mockCachingService.checkCache.mockResolvedValueOnce(undefined);
       jest.spyOn(mockClient, 'introspect').mockResolvedValue({ active: true });
-      const strategy = new BearerStrategy(
+      const strategy = new IntrospectionStrategy(
         mockClient,
         mockCachingService as any,
         ['rw-role'],

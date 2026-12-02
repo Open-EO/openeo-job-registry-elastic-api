@@ -106,19 +106,33 @@ describe('ConfigService', () => {
     expect(service).toBeDefined();
   });
 
-  it('fails startup when Entra trust or caller configuration is missing', () => {
+  it('defaults to introspection and maps the deprecated bearer auth type to it', () => {
     const previous = process.env;
-    process.env = { ...previous, AUTH_TYPE: 'entra' };
     try {
-      expect(() => new ConfigService()).toThrow('ENTRA_ISSUER');
-      process.env.ENTRA_ISSUER =
-        'https://login.microsoftonline.com/8f0cef0d-4bae-4451-bc81-9b45fc92d79d/v2.0';
+      process.env = { ...previous };
+      delete process.env.AUTH_TYPE;
+      expect(new ConfigService().get('auth.type')).toBe('introspection');
+      process.env.AUTH_TYPE = 'bearer';
+      expect(new ConfigService().get('auth.type')).toBe('introspection');
+    } finally {
+      process.env = previous;
+    }
+  });
+
+  it('fails startup when JWT trust or caller configuration is missing', () => {
+    const previous = process.env;
+    process.env = { ...previous, AUTH_TYPE: 'jwt' };
+    try {
+      expect(() => new ConfigService()).toThrow('JWT_ISSUER');
+      process.env.JWT_ISSUER = 'http://idp.example.com/realms/openeo';
+      expect(() => new ConfigService()).toThrow('JWT_ISSUER');
+      process.env.JWT_ISSUER = 'https://idp.example.com/realms/openeo';
       expect(() => new ConfigService()).toThrow('audience');
-      process.env.ENTRA_AUDIENCE = 'api-audience';
+      process.env.JWT_AUDIENCE = 'api-audience';
       expect(() => new ConfigService()).toThrow('clientIds');
-      process.env.ENTRA_CLIENT_IDS = 'caller-id';
-      expect(new ConfigService().get('auth.type')).toBe('entra');
-      process.env.ENTRA_ROLES = ', ,';
+      process.env.JWT_CLIENT_IDS = 'caller-id';
+      expect(new ConfigService().get('auth.type')).toBe('jwt');
+      process.env.JWT_ROLES = ', ,';
       expect(() => new ConfigService()).toThrow('roles');
     } finally {
       process.env = previous;

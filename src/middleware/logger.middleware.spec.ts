@@ -3,7 +3,7 @@ import { PassThrough } from 'stream';
 import pinoHttp from 'pino-http';
 import * as request from 'supertest';
 import { Logger } from '@nestjs/common';
-import { BearerStrategy } from '../auth/bearer/bearer.strategy';
+import { IntrospectionStrategy } from '../auth/introspection/introspection.strategy';
 import { CachingService } from '../caching/services/cache.service';
 import { httpLogOptions, LoggerMiddleware } from './logger.middleware';
 import * as express from 'express';
@@ -69,7 +69,7 @@ describe('Credential-safe logging', () => {
         active: false,
         scope: 'introspection-secret',
       });
-      const strategy = new BearerStrategy(client, cache);
+      const strategy = new IntrospectionStrategy(client, cache);
       const debug = jest.spyOn(strategy.logger, 'debug').mockImplementation();
       const error = jest.spyOn(strategy.logger, 'error').mockImplementation();
       await strategy.verify('access-token-secret', jest.fn(), 1);
