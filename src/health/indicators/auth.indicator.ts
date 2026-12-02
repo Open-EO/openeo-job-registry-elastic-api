@@ -1,6 +1,5 @@
 import { HealthIndicator, HealthIndicatorResult } from '@nestjs/terminus';
 import { Headers, Injectable } from '@nestjs/common';
-import { BearerStrategy } from '../../auth/bearer/bearer.strategy';
 import { AuthService } from '../../auth/services/auth.service';
 
 enum TokenStatus {
@@ -37,10 +36,7 @@ export class AuthIndicator extends HealthIndicator {
       }
 
       // Check if token is still valid
-      const { active } = await this.authService
-        .getAuthClient()
-        .introspect(bearer[1]);
-      if (!active) {
+      if (!(await this.authService.isTokenActive(bearer[1]))) {
         return TokenStatus.EXPIRED;
       }
       return TokenStatus.OK;

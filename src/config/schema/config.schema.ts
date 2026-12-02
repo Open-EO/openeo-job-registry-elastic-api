@@ -1,11 +1,28 @@
 import * as convict from 'convict';
 import { AuthType } from '../../auth/models/authtypes.enum';
+import { JWT_PROVIDERS } from '../../auth/jwt/jwt-providers';
+import {
+  DEFAULT_JOB_STORE_TYPE,
+  JOB_STORE_TYPES,
+} from '../../jobs/stores/job-store-types';
 
 export interface AppConfig {
   port: number;
 }
 
-export const schema: convict.Schema<AppConfig> = {
+export interface DocumentdbConfig {
+  url: string;
+  database: string;
+  collection: string;
+  tls: boolean;
+}
+
+export interface ElasticsearchConfig {
+  hosts: string;
+  jobsIdx: string;
+}
+
+export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
   general: {
     port: {
       doc: 'Port that is used to bind the API',
@@ -33,7 +50,7 @@ export const schema: convict.Schema<AppConfig> = {
     type: {
       doc: 'Authentication type to use within the API',
       format: Object.values(AuthType),
-      default: AuthType.BEARER,
+      default: AuthType.INTROSPECTION,
       env: 'AUTH_TYPE',
       arg: 'auth_type',
     },
@@ -65,23 +82,101 @@ export const schema: convict.Schema<AppConfig> = {
         env: 'OIDC_CLIENT_SECRET',
         default: 'client_secret',
         arg: 'oidc_client_secret',
+        sensitive: true,
+      },
+    },
+    jwt: {
+      provider: {
+        doc: 'Identity provider: sets the accepted issuers and the roles claim (generic: any HTTPS issuer, roles claim)',
+        format: JWT_PROVIDERS,
+        default: 'generic',
+        env: 'JWT_PROVIDER',
+      },
+      issuer: {
+        doc: 'HTTPS access-token issuer; its discovery metadata must publish a jwks_uri',
+        format: 'String',
+        default: '',
+        env: 'JWT_ISSUER',
+      },
+      audience: {
+        doc: 'Exact access-token audience (aud claim)',
+        format: 'String',
+        default: '',
+        env: 'JWT_AUDIENCE',
+      },
+      roles: {
+        doc: 'Comma separated roles; at least one must be present in the provider roles claim',
+        format: 'String',
+        default: 'JobRegistry.Access',
+        env: 'JWT_ROLES',
+      },
+      clientIds: {
+        doc: 'Comma separated allowed caller client IDs (client_id or azp claim)',
+        format: 'String',
+        default: '',
+        env: 'JWT_CLIENT_IDS',
       },
     },
   },
   database: {
-    hosts: {
-      doc: 'Comma seperated value list of elasticsearch hosts to use',
-      format: '*',
-      default: 'http://localhost:9200,http://localhost:9201',
-      env: 'DB_HOSTS',
-      arg: 'db_hosts',
-    },
-    jobsIdx: {
-      doc: 'Name of the ElasticSearch index that will be used to store the job information',
-      format: '*',
-      default: 'openeo-jobs-dev',
-      env: 'DB_JOBS_IDX',
-      arg: 'db_jobs_idx',
+    jobStore: {
+      type: {
+        doc: 'Storage backend for the v2 job registry',
+        format: JOB_STORE_TYPES,
+        default: DEFAULT_JOB_STORE_TYPE,
+        env: 'JOB_STORE_TYPE',
+      },
+      ...((jobStoreType ?? DEFAULT_JOB_STORE_TYPE) === 'elasticsearch'
+        ? {
+            elasticsearch: {
+              hosts: {
+                doc: 'Comma separated list of Elasticsearch hosts',
+                format: '*',
+                default: 'http://localhost:9200,http://localhost:9201',
+                env: 'DB_HOSTS',
+                arg: 'db_hosts',
+              },
+              jobsIdx: {
+                doc: 'Elasticsearch index used to store job information',
+                format: '*',
+                default: 'openeo-jobs-dev',
+                env: 'DB_JOBS_IDX',
+                arg: 'db_jobs_idx',
+              },
+            },
+          }
+        : {}),
+      ...(jobStoreType === 'documentdb'
+        ? {
+            documentdb: {
+              url: {
+                doc: 'Azure DocumentDB MongoDB connection string',
+                format: 'String',
+                default: '',
+                env: 'DOCUMENTDB_URL',
+                sensitive: true,
+              },
+              database: {
+                doc: 'DocumentDB database name',
+                format: 'String',
+                default: '',
+                env: 'DOCUMENTDB_DATABASE',
+              },
+              collection: {
+                doc: 'DocumentDB job collection name',
+                format: 'String',
+                default: 'job_registry',
+                env: 'DOCUMENTDB_COLLECTION',
+              },
+              tls: {
+                doc: 'Use TLS with certificate verification',
+                format: 'Boolean',
+                default: true,
+                env: 'DOCUMENTDB_TLS',
+              },
+            },
+          }
+        : {}),
     },
     maxResults: {
       doc: 'Max results to return for query',
@@ -134,4 +229,4 @@ export const schema: convict.Schema<AppConfig> = {
       },
     },
   },
-};
+});
