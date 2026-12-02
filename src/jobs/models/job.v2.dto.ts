@@ -83,7 +83,7 @@ function isProcess(value: unknown): boolean {
 }
 
 export class JobMetadata {
-  @ApiPropertyOptional({ enum: [...JOB_STATUSES] })
+  @ApiPropertyOptional({ enum: JOB_STATUSES })
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(JOB_STATUSES)
   status?: JobStatus;
@@ -159,7 +159,7 @@ export class JobMetadata {
   )
   dependencies?: Record<string, string>[] | null;
 
-  @ApiPropertyOptional({ enum: [...DEPENDENCY_STATUSES], nullable: true })
+  @ApiPropertyOptional({ enum: DEPENDENCY_STATUSES, nullable: true })
   @IsOptional()
   @IsIn(DEPENDENCY_STATUSES)
   dependency_status?: DependencyStatus | null;
@@ -362,7 +362,7 @@ export class JobFilters {
   @IsNotEmpty({ each: true })
   user_ids?: string[];
 
-  @ApiPropertyOptional({ enum: [...JOB_STATUSES], isArray: true })
+  @ApiPropertyOptional({ enum: JOB_STATUSES, isArray: true })
   @ValidateIf((_, value) => value !== undefined)
   @IsArray()
   @ArrayNotEmpty()

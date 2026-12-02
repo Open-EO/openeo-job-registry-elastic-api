@@ -88,7 +88,7 @@ export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
     jwt: {
       provider: {
         doc: 'Identity provider: sets the accepted issuers and the roles claim (generic: any HTTPS issuer, roles claim)',
-        format: [...JWT_PROVIDERS],
+        format: JWT_PROVIDERS,
         default: 'generic',
         env: 'JWT_PROVIDER',
       },
@@ -122,7 +122,7 @@ export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
     jobStore: {
       type: {
         doc: 'Storage backend for the v2 job registry',
-        format: [...JOB_STORE_TYPES],
+        format: JOB_STORE_TYPES,
         default: DEFAULT_JOB_STORE_TYPE,
         env: 'JOB_STORE_TYPE',
       },
