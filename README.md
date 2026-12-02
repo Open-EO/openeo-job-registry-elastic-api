@@ -77,9 +77,9 @@ deprecated alias for `introspection`.
 | API credentials at the IdP | Needs its own client ID and secret to call introspection | None; only the public discovery document and JWKS are fetched |
 | Revocation | Seen on the next introspection, after at most `CACHE_TTL` ms of caching | Not seen; a token stays valid until its `exp` |
 | Load on the IdP | One introspection call per uncached token | Only periodic JWKS refreshes |
-| Role check | Optional; at least one of `AUTH_ROLES` in `realm_access.roles` (Keycloak layout) | Required; at least one of `JWT_ROLES` in the `roles` claim (RFC 9068) |
+| Role check | Optional; at least one of `AUTH_ROLES` in `realm_access.roles` (Keycloak layout) | Required; at least one of `JWT_ROLES` in the roles claim of `JWT_PROVIDER` |
 | Caller check | None | `client_id` (or `azp` when absent) must be in `JWT_CLIENT_IDS`; tokens with delegated user scopes (`scp`) are rejected |
-| Configuration | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `AUTH_ROLES` | `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ROLES`, `JWT_CLIENT_IDS` |
+| Configuration | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `AUTH_ROLES` | `JWT_PROVIDER`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ROLES`, `JWT_CLIENT_IDS` |
 
 Use `introspection` when the IdP offers introspection and gives this API a
 confidential client, for example Keycloak, and when a revoked token or disabled
@@ -92,13 +92,23 @@ token lifetimes short, since revocation only takes effect at expiry. Because
 `jwt` mode only accepts application tokens from allowed clients that carry a
 listed role, it suits service-to-service callers such as the openEO drivers.
 
-In `jwt` mode, `JWT_ISSUER` must be an HTTPS URL that exactly matches the `iss`
-claim and the `issuer` in its discovery document, which must provide an HTTPS
-`jwks_uri`; startup fails otherwise. `JWT_AUDIENCE` must exactly match the
-`aud` claim. For Entra, use the tenant-specific v2 issuer
-`https://login.microsoftonline.com/<tenant-id>/v2.0`, the API application ID as
-audience, its app roles in `JWT_ROLES`, and the caller application IDs in
-`JWT_CLIENT_IDS`.
+In `jwt` mode, `JWT_ISSUER` must exactly match the `iss` claim and the
+`issuer` in its discovery document, which must provide an HTTPS `jwks_uri`;
+startup fails otherwise. `JWT_AUDIENCE` must exactly match the `aud` claim.
+`JWT_PROVIDER` selects which issuers are accepted at startup and where roles are
+read from:
+
+| `JWT_PROVIDER` | Accepted `JWT_ISSUER` | Roles claim |
+| --- | --- | --- |
+| `generic` (default) | Any HTTPS URL | `roles` (RFC 9068) |
+| `entra` | `https://login.microsoftonline.com/<tenant-id>/v2.0` (tenant-specific v2 only) | `roles` |
+| `cdse` | `https://identity.dataspace.copernicus.eu/auth/realms/CDSE` | `realm_access.roles` |
+| `cdas` | `https://cdasid.cloudferro.com/auth/realms/CDAS` (CDSE staging) | `realm_access.roles` |
+
+For Entra, use the API application ID as `JWT_AUDIENCE`, its app roles in
+`JWT_ROLES`, and the caller application IDs in `JWT_CLIENT_IDS`. Keycloak
+realms such as CDSE and CDAS identify the caller with `azp` and only put this
+API in `aud` when the realm has an audience mapper for it.
 
 ### Container images
 
