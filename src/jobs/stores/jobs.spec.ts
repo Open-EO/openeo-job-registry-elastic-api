@@ -846,7 +846,9 @@ describe('Domain jobs API and legacy compatibility', () => {
         add: { process_id: 'add', arguments: { x: 3, y: 5 }, result: true },
       },
     },
-    '{"summary":"test","process_graph":{}}',
+    // Stored verbatim: a JSON round trip would turn 1.0 into 1 and round
+    // integers beyond 2^53.
+    '{"summary":"test","process_graph":{"m":{"process_id":"multiply","arguments":{"x":1.0,"y":12345678901234567890},"result":true}}}',
   ])(
     'preserves the driver creation payload with process %j',
     async (process) => {
@@ -871,12 +873,13 @@ describe('Domain jobs API and legacy compatibility', () => {
         .expect(201);
       expect(response.body).toEqual({ ...payload, backend_id: 'qa' });
       const stored = elastic.create.mock.calls[0][0].body;
-      expect(stored).toMatchObject({
-        ...response.body,
-        process: typeof process === 'string' ? JSON.parse(process) : process,
+      expect(stored).toMatchObject(response.body);
+      expect(stored._registry).toEqual({
+        etag: expect.any(String),
+        creationFingerprint: expect.any(String),
       });
       if (typeof process === 'string') {
-        expect(stored._registry.processWasSerialized).toBe(true);
+        expect(stored.process).toBe(process);
         elastic.get.mockResolvedValueOnce({
           body: { ...hit, _source: stored },
         });
@@ -892,9 +895,10 @@ describe('Domain jobs API and legacy compatibility', () => {
           .send({ user_id: 'alice', fields: ['job_id', 'process'] })
           .expect(200);
         expect(listing.body.jobs[0].process).toBe(process);
-        expect(elastic.search.mock.calls[0][0].body._source).toContain(
-          '_registry',
-        );
+        expect(elastic.search.mock.calls[0][0].body._source).toEqual([
+          'job_id',
+          'process',
+        ]);
 
         elastic.create.mockRejectedValueOnce(esError(409));
         elastic.get.mockResolvedValueOnce({

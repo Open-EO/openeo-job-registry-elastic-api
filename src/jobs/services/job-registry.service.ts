@@ -148,13 +148,7 @@ export class JobRegistryService {
         status: input.status || 'created',
         created: input.created || now,
         updated: input.updated || now,
-        _registry: {
-          etag: randomUUID(),
-          creationFingerprint,
-          ...(typeof input.process === 'string'
-            ? { processWasSerialized: true }
-            : {}),
-        },
+        _registry: { etag: randomUUID(), creationFingerprint },
       };
       try {
         const created = await this.store.create(source);
@@ -317,9 +311,6 @@ export class JobRegistryService {
         _registry: {
           etag: randomUUID(),
           creationFingerprint: found.source._registry.creationFingerprint,
-          ...(found.source._registry.processWasSerialized
-            ? { processWasSerialized: true }
-            : {}),
         },
       }),
     };
