@@ -4,7 +4,8 @@ const tls = process.env.DOCUMENTDB_TLS ?? 'true';
 
 // Shared by the migration runner (DOCUMENTDB_MIGRATION_URL) and the schema
 // check (DOCUMENTDB_URL), so both apply the same validation and options.
-function connection(url, variable) {
+function connection(variable) {
+  const url = process.env[variable];
   if (!url) throw new Error(`${variable} is required`);
   if (!database?.trim()) throw new Error('DOCUMENTDB_DATABASE is required');
   if (!collection.trim()) throw new Error('DOCUMENTDB_COLLECTION is required');
@@ -39,10 +40,7 @@ function connection(url, variable) {
 
 module.exports = {
   get mongodb() {
-    return connection(
-      process.env.DOCUMENTDB_MIGRATION_URL,
-      'DOCUMENTDB_MIGRATION_URL',
-    );
+    return connection('DOCUMENTDB_MIGRATION_URL');
   },
   connection,
   migrationsDir: 'migrations/documentdb',

@@ -8,7 +8,7 @@ import settings from './migrate-mongo-config.cjs';
 
 async function main() {
   config.set({
-    mongodb: settings.connection(process.env.DOCUMENTDB_URL, 'DOCUMENTDB_URL'),
+    mongodb: settings.connection('DOCUMENTDB_URL'),
     migrationsDir: settings.migrationsDir,
     changelogCollectionName: settings.changelogCollectionName,
     migrationFileExtension: settings.migrationFileExtension,
