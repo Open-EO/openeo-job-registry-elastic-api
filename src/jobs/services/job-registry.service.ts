@@ -32,6 +32,10 @@ import {
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) {
+    // Array order is kept on purpose: in openEO process graphs it is
+    // meaningful (band lists, array_element indices, extents), so sorting
+    // could give different requests the same fingerprint. If a field ever
+    // needs set semantics, normalize that field explicitly instead.
     return `[${value.map(canonical).join(',')}]`;
   }
   if (typeof value === 'object' && value !== null) {
