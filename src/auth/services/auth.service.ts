@@ -16,6 +16,7 @@ export class AuthService {
     const type = this.configService.get('auth.type');
     switch (type) {
       case AuthType.INTROSPECTION:
+      case AuthType.BEARER:
       case AuthType.JWT:
         return new BearerGuard(reflector);
       default:
