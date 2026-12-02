@@ -96,7 +96,6 @@ export class ElasticsearchJobStore extends JobStore {
         index: this.index,
         id: source.job_id,
         body: source,
-        refresh: 'wait_for',
       });
       return this.record(source, body);
     });
@@ -119,7 +118,6 @@ export class ElasticsearchJobStore extends JobStore {
         id: source.job_id,
         if_seq_no: token[0],
         if_primary_term: token[1],
-        refresh: 'wait_for',
         body: source,
       });
       return this.record(source, body);

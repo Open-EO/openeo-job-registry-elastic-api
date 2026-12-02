@@ -45,9 +45,15 @@ describe('Jobs v2 API', () => {
     await app.init();
   });
 
+  // API writes do not wait for an index refresh: GET by ID is realtime, but
+  // listings only see a write after the next refresh.
+  const refreshIndex = () => esService.indices.refresh({ index });
+
   afterAll(async () => {
     try {
       if (createdJobIds.size > 0) {
+        // deleteByQuery only matches what a search can see.
+        await refreshIndex();
         await esService.deleteByQuery({
           index,
           refresh: true,
@@ -145,6 +151,7 @@ describe('Jobs v2 API', () => {
       .expect(404);
     expect(search).not.toHaveBeenCalled();
     search.mockRestore();
+    await refreshIndex();
     const listing = await request(app.getHttpServer())
       .post(`${base}/user`)
       .send({ user_id: 'alice' })
@@ -292,6 +299,7 @@ describe('Jobs v2 API', () => {
         })
         .expect(201);
     }
+    await refreshIndex();
     const all = await request(app.getHttpServer())
       .post(`${base}/user`)
       .send({ user_id: 'scope-user' })

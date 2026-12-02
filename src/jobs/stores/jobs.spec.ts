@@ -113,9 +113,10 @@ describe('Domain jobs API and legacy compatibility', () => {
       expect.objectContaining({
         id: 'j-1',
         body: expect.objectContaining(response.body),
-        refresh: 'wait_for',
       }),
     );
+    // Single-job reads use realtime GET; creates do not wait for a refresh.
+    expect(elastic.create.mock.calls[0][0]).not.toHaveProperty('refresh');
     expect(elastic.search).not.toHaveBeenCalled();
     expect(elastic.get).not.toHaveBeenCalled();
     expect(response.headers.etag).toMatch(/^"[A-Za-z0-9_-]+"$/);
@@ -201,7 +202,6 @@ describe('Domain jobs API and legacy compatibility', () => {
         id: hit._id,
         if_seq_no: 4,
         if_primary_term: 1,
-        refresh: 'wait_for',
         body: expect.objectContaining({
           status: 'running',
           dependencies: null,
@@ -210,6 +210,7 @@ describe('Domain jobs API and legacy compatibility', () => {
         }),
       }),
     );
+    expect(elastic.index.mock.calls[0][0]).not.toHaveProperty('refresh');
   });
 
   it('rejects v2 writes using an ETag from before a legacy API update', async () => {

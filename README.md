@@ -54,6 +54,11 @@ matches the original creation input; different input returns 409. Only a creatio
 fingerprint is retained, not response history. `If-Match` is optional;
 strict writes retain stale-ETag protection, while unconditional writes are
 attempted once and return 409 on a concurrency conflict for the client to retry.
+Reads by job ID are
+read-after-write consistent: Elasticsearch serves them with a realtime GET and
+DocumentDB from the primary. Elasticsearch writes do not wait for an index
+refresh, so a write can take up to the index refresh interval (1 second by
+default) to appear in listings.
 A stale PATCH whose
 requested fields are already applied returns the current job without another
 write; repeated DELETE of a tombstone returns 204. The registry does not enforce
