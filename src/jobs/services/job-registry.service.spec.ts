@@ -244,13 +244,14 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
   it('soft-deletes without allowing retries to overwrite or resurrect the job', async () => {
     const first = await registry.create(input);
     await registry.delete(key, first.etag);
-    expect((await store.get(key)).source.deleted).toBe(true);
+    const deleted = await store.get(key);
+    expect(deleted.source.deleted).toBe(true);
     await expect(registry.get(key)).rejects.toBeInstanceOf(NotFoundException);
     await expect(registry.create(input)).rejects.toBeInstanceOf(
       ConflictException,
     );
     await expect(registry.delete(key, first.etag)).resolves.toBeUndefined();
-    expect(store.writeCount).toBe(2);
+    expect(await store.get(key)).toEqual(deleted);
   });
 
   it('allows PATCH and DELETE without If-Match', async () => {
