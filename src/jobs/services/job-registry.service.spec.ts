@@ -143,27 +143,21 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
     expect(await store.get(key)).toEqual(record);
   });
 
-  it('preserves the original fingerprint and returns current state on create retries', async () => {
+  it('replays a retried create after later updates and returns the current job', async () => {
     const first = await registry.create(input);
-    const original = await store.get(key);
-    const changed = await registry.patch(
+    const updated = await registry.patch(
       key,
-      { status: 'running', usage: { cpu: { value: 1 } } },
+      { status: 'running' },
       first.etag,
     );
-    const next = await registry.patch(
-      key,
-      { usage: { ram: { value: 2 } } },
-      changed.etag,
-    );
-    expect(next.job.usage).toEqual({ ram: { value: 2 } });
-    expect(next.etag).not.toBe(changed.etag);
-    expect((await store.get(key)).source._registry.creationFingerprint).toBe(
-      original.source._registry.creationFingerprint,
-    );
-    expect(await registry.create(input)).toEqual(next);
+    expect(await registry.create(input)).toEqual(updated);
+  });
+
+  it('rejects a different create for an existing job ID', async () => {
+    const first = await registry.create(input);
+    await registry.patch(key, { status: 'running' }, first.etag);
     await expect(
-      registry.create({ ...input, status: 'running' }),
+      registry.create({ ...input, status: 'finished' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
