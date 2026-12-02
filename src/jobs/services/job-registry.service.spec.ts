@@ -81,14 +81,14 @@ class MemoryJobStore extends JobStore {
 describe('JobRegistryService with a non-Elasticsearch store', () => {
   let store: MemoryJobStore;
   let registry: JobRegistryService;
+  const key = '1';
   const input = {
-    job_id: '1',
+    job_id: key,
     backend_id: 'CDSE',
     user_id: 'alice',
     parent_id: 'parent-a',
     job_options: { b: 2, a: 1 },
   };
-  const key = '1';
 
   beforeEach(() => {
     store = new MemoryJobStore();
@@ -104,7 +104,7 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
     expect(Number.isNaN(Date.parse(first.job.created))).toBe(false);
     expect(first.job).not.toHaveProperty('_registry');
     expect(first.job).not.toHaveProperty('deleted');
-    const record = await store.get('1');
+    const record = await store.get(key);
     expect(record.source._registry).toEqual({
       etag: expect.any(String),
       creationFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -114,7 +114,7 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
       job_options: { a: 1, b: 2 },
     });
     expect(replay).toEqual(first);
-    expect(await store.get('1')).toEqual(record);
+    expect(await store.get(key)).toEqual(record);
   });
 
   it('explains when a create conflict cannot be reconciled with an existing job', async () => {
@@ -136,16 +136,16 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
     { job_options: { a: 1, b: 3 } },
   ])('rejects changed creation input %j without writing', async (changes) => {
     await registry.create(input);
-    const record = await store.get('1');
+    const record = await store.get(key);
     await expect(
       registry.create({ ...input, ...changes }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(await store.get('1')).toEqual(record);
+    expect(await store.get(key)).toEqual(record);
   });
 
   it('preserves the original fingerprint and returns current state on create retries', async () => {
     const first = await registry.create(input);
-    const original = await store.get('1');
+    const original = await store.get(key);
     const changed = await registry.patch(
       key,
       { status: 'running', usage: { cpu: { value: 1 } } },
@@ -158,7 +158,7 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
     );
     expect(next.job.usage).toEqual({ ram: { value: 2 } });
     expect(next.etag).not.toBe(changed.etag);
-    expect((await store.get('1')).source._registry.creationFingerprint).toBe(
+    expect((await store.get(key)).source._registry.creationFingerprint).toBe(
       original.source._registry.creationFingerprint,
     );
     expect(await registry.create(input)).toEqual(next);
@@ -250,7 +250,7 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
   it('soft-deletes without allowing retries to overwrite or resurrect the job', async () => {
     const first = await registry.create(input);
     await registry.delete(key, first.etag);
-    expect((await store.get('1')).source.deleted).toBe(true);
+    expect((await store.get(key)).source.deleted).toBe(true);
     await expect(registry.get(key)).rejects.toBeInstanceOf(NotFoundException);
     await expect(registry.create(input)).rejects.toBeInstanceOf(
       ConflictException,
@@ -395,7 +395,7 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
 
   it('strips internal metadata from search results even if an adapter returns it', async () => {
     await registry.create(input);
-    const record = await store.get('1');
+    const record = await store.get(key);
     store.search.mockResolvedValue({
       jobs: [{ ...record.source, deleted: false }],
       next_position: { created: 1000, job_id: 'j-next' },
@@ -410,7 +410,7 @@ describe('JobRegistryService with a non-Elasticsearch store', () => {
     });
     expect(response.jobs[0]).not.toHaveProperty('_registry');
     expect(response.jobs[0]).not.toHaveProperty('deleted');
-    expect((await store.get('1')).source._registry).toEqual(
+    expect((await store.get(key)).source._registry).toEqual(
       record.source._registry,
     );
   });
