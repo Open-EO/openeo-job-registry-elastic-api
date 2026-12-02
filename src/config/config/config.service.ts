@@ -9,6 +9,10 @@ import {
 } from '../schema/config.schema';
 import * as dotenv from 'dotenv';
 import { AuthType } from '../../auth/models/authtypes.enum';
+import {
+  JWT_PROVIDER_PROFILES,
+  JwtProvider,
+} from '../../auth/jwt/jwt-providers';
 import { documentdbClient } from '../../jobs/stores/documentdb/documentdb-connection';
 
 @Injectable()
@@ -34,14 +38,12 @@ export class ConfigService {
 
   private validateJwtConfig(): void {
     if (this.get('auth.type') === AuthType.JWT) {
-      let issuer: URL | undefined;
-      try {
-        issuer = new URL(this.get('auth.jwt.issuer'));
-      } catch {
-        issuer = undefined;
-      }
-      if (issuer?.protocol !== 'https:') {
-        throw new Error('JWT_ISSUER must be an HTTPS issuer URL');
+      const provider: JwtProvider = this.get('auth.jwt.provider');
+      const profile = JWT_PROVIDER_PROFILES[provider];
+      if (!profile.isValidIssuer(this.get('auth.jwt.issuer'))) {
+        throw new Error(
+          `JWT_ISSUER must be ${profile.expectedIssuer} for JWT_PROVIDER=${provider}`,
+        );
       }
       for (const key of ['audience', 'roles', 'clientIds']) {
         if (

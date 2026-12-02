@@ -1,5 +1,6 @@
 import * as convict from 'convict';
 import { AuthType } from '../../auth/models/authtypes.enum';
+import { JWT_PROVIDERS } from '../../auth/jwt/jwt-providers';
 import {
   DEFAULT_JOB_STORE_TYPE,
   JOB_STORE_TYPES,
@@ -85,6 +86,12 @@ export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
       },
     },
     jwt: {
+      provider: {
+        doc: 'Identity provider: sets the accepted issuers and the roles claim (generic: any HTTPS issuer, roles claim)',
+        format: [...JWT_PROVIDERS],
+        default: 'generic',
+        env: 'JWT_PROVIDER',
+      },
       issuer: {
         doc: 'HTTPS access-token issuer; its discovery metadata must publish a jwks_uri',
         format: 'String',
@@ -98,7 +105,7 @@ export const schema = (jobStoreType: string): convict.Schema<AppConfig> => ({
         env: 'JWT_AUDIENCE',
       },
       roles: {
-        doc: 'Comma separated roles; at least one must be present in the roles claim',
+        doc: 'Comma separated roles; at least one must be present in the provider roles claim',
         format: 'String',
         default: 'JobRegistry.Access',
         env: 'JWT_ROLES',

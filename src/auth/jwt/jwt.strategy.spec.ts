@@ -34,6 +34,7 @@ export const jwtOptions: JwtOptions = {
   issuer: 'https://idp.example.com/realms/openeo',
   audience: 'job-registry',
   roles: ['JobRegistry.Access'],
+  rolesClaim: ['roles'],
   clientIds: ['openeo-driver'],
 };
 
@@ -85,6 +86,29 @@ describe('JwtStrategy', () => {
         await sign({ azp: undefined, client_id: jwtOptions.clientIds[0] }),
       ),
     ).toMatchObject({ client_id: jwtOptions.clientIds[0] });
+  });
+
+  it('reads roles from the configured claim path, such as Keycloak realm roles', async () => {
+    const keycloak = new JwtStrategy(
+      { ...jwtOptions, rolesClaim: ['realm_access', 'roles'] },
+      localKeys,
+    );
+    const realmRoles = {
+      roles: undefined,
+      realm_access: { roles: ['JobRegistry.Access'] },
+    };
+    const payload = await keycloak.validate(await sign(realmRoles));
+    expect(payload.realm_access).toEqual(realmRoles.realm_access);
+    expect(payload.roles).toBeUndefined();
+    for (const claims of [
+      { realm_access: undefined },
+      { realm_access: { roles: ['Other.Role'] } },
+      { realm_access: 'JobRegistry.Access' },
+    ]) {
+      await expect(
+        keycloak.validate(await sign({ ...realmRoles, ...claims })),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    }
   });
 
   it.each([
@@ -196,6 +220,7 @@ describe('JwtStrategy', () => {
 
   it('uses trusted discovery without needing a client secret', async () => {
     const values = {
+      'auth.jwt.provider': 'generic',
       'auth.jwt.issuer': jwtOptions.issuer,
       'auth.jwt.audience': jwtOptions.audience,
       'auth.jwt.roles': ' JobRegistry.Access, ',

@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { JWT_PROVIDER_PROFILES } from '../../auth/jwt/jwt-providers';
 import { ConfigService } from './config.service';
 
 jest.mock('dotenv', () => ({ config: jest.fn() }));
@@ -114,6 +115,58 @@ describe('ConfigService', () => {
       expect(new ConfigService().get('auth.type')).toBe('introspection');
       process.env.AUTH_TYPE = 'bearer';
       expect(new ConfigService().get('auth.type')).toBe('introspection');
+    } finally {
+      process.env = previous;
+    }
+  });
+
+  it.each([
+    [
+      'generic',
+      'https://idp.example.com/realms/openeo',
+      'http://idp.example.com/realms/openeo',
+    ],
+    [
+      'entra',
+      'https://login.microsoftonline.com/8f0cef0d-4bae-4451-bc81-9b45fc92d79d/v2.0',
+      'https://login.microsoftonline.com/common/v2.0',
+    ],
+    [
+      'cdse',
+      'https://identity.dataspace.copernicus.eu/auth/realms/CDSE',
+      'https://cdasid.cloudferro.com/auth/realms/CDAS',
+    ],
+    [
+      'cdas',
+      'https://cdasid.cloudferro.com/auth/realms/CDAS',
+      'https://identity.dataspace.copernicus.eu/auth/realms/CDSE',
+    ],
+  ])('validates the issuer for JWT_PROVIDER=%s', (provider, valid, invalid) => {
+    const previous = process.env;
+    process.env = {
+      ...previous,
+      AUTH_TYPE: 'jwt',
+      JWT_PROVIDER: provider,
+      JWT_AUDIENCE: 'api-audience',
+      JWT_CLIENT_IDS: 'caller-id',
+      JWT_ISSUER: valid,
+    };
+    try {
+      expect(new ConfigService().get('auth.jwt.issuer')).toBe(valid);
+      process.env.JWT_ISSUER = invalid;
+      expect(() => new ConfigService()).toThrow(
+        `JWT_ISSUER must be ${JWT_PROVIDER_PROFILES[provider].expectedIssuer}`,
+      );
+    } finally {
+      process.env = previous;
+    }
+  });
+
+  it('rejects an unknown JWT_PROVIDER', () => {
+    const previous = process.env;
+    process.env = { ...previous, AUTH_TYPE: 'jwt', JWT_PROVIDER: 'other' };
+    try {
+      expect(() => new ConfigService()).toThrow('auth.jwt.provider');
     } finally {
       process.env = previous;
     }

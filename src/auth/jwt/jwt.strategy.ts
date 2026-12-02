@@ -16,11 +16,14 @@ import {
 } from 'jose';
 import { Issuer } from 'openid-client';
 import { ConfigService } from '../../config/config/config.service';
+import { JWT_PROVIDER_PROFILES, JwtProvider } from './jwt-providers';
 
 export interface JwtOptions {
   issuer: string;
   audience: string;
   roles: string[];
+  /** Path to the array of roles in the token, e.g. ['realm_access', 'roles']. */
+  rolesClaim: string[];
   clientIds: string[];
 }
 
@@ -53,6 +56,9 @@ export async function buildJwtStrategy(config: ConfigService) {
       issuer,
       audience: config.get('auth.jwt.audience'),
       roles: configList(config.get('auth.jwt.roles')),
+      rolesClaim:
+        JWT_PROVIDER_PROFILES[config.get('auth.jwt.provider') as JwtProvider]
+          .rolesClaim,
       clientIds: configList(config.get('auth.jwt.clientIds')),
     },
     createRemoteJWKSet(new URL(discovered.metadata.jwks_uri), {
@@ -99,9 +105,14 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'bearer') {
       throw new ServiceUnavailableException('Token validation unavailable');
     }
     // RFC 9068 names the calling client `client_id`; Entra and Keycloak use
-    // `azp`. Roles follow RFC 9068 (`roles`). Tokens carrying delegated user
-    // scopes (`scp`) are rejected so only application tokens are accepted.
-    const roles = payload.roles;
+    // `azp`. The roles claim depends on the identity provider. Tokens carrying
+    // delegated user scopes (`scp`) are rejected so only application tokens
+    // are accepted.
+    const roles = this.options.rolesClaim.reduce<unknown>(
+      (claims, key) =>
+        claims && typeof claims === 'object' ? claims[key] : undefined,
+      payload,
+    );
     const clientId = payload.client_id ?? payload.azp;
     if (
       payload.scp !== undefined ||
